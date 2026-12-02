@@ -10,6 +10,7 @@
 set -uo pipefail
 
 OWNER="project-ncl"
+HOST="github.com"
 PATTERN=""
 REPOS=()
 AUTHORS=()
@@ -35,6 +36,7 @@ Options:
   -p, --pattern REGEX     Title regex (ERE, case-insensitive). Required.
                           e.g. 'shared-github-actions'
   -o, --owner ORG         GitHub org/user to search (default: project-ncl)
+  -H, --host HOST         GitHub host (default: github.com), e.g. github.<mycompany>.com
   -r, --repo NAME         Restrict to this repo name (repeatable; default: all)
   -a, --author LOGIN      PR author (repeatable; default: app/dependabot;
                           use 'any' to disable the author filter)
@@ -106,6 +108,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         -p|--pattern)      PATTERN="${2:?missing value for $1}"; shift 2 ;;
         -o|--owner)        OWNER="${2:?missing value for $1}"; shift 2 ;;
+        -H|--host)         HOST="${2:?missing value for $1}"; shift 2 ;;
         -r|--repo)         REPOS+=("${2:?missing value for $1}"); shift 2 ;;
         -a|--author)       AUTHORS+=("${2:?missing value for $1}"); shift 2 ;;
         -m|--method)       METHOD="${2:?missing value for $1}"; shift 2 ;;
@@ -138,13 +141,18 @@ fi
 # ---------------------------------------------------------------- preflight
 command -v gh >/dev/null || die "gh not found"
 command -v jq >/dev/null || die "jq not found"
-gh auth status >/dev/null 2>&1 || die "gh is not authenticated (run: gh auth login)"
+# Point every gh call at one host, and check auth for that host only. Plain
+# 'gh auth status' checks all configured hosts, so an unreachable one (e.g. an
+# enterprise host while off VPN) would fail the check for an unrelated host.
+export GH_HOST="$HOST"
+gh auth status --hostname "$HOST" >/dev/null 2>&1 \
+    || die "gh is not authenticated for $HOST (run: gh auth login --hostname $HOST)"
 
 # Rebase/squash merges rewrite commits; GitHub refuses that for PRs touching
 # .github/workflows/* unless the token has the 'workflow' scope.
-if ! gh auth status 2>&1 | grep -E "Token scopes:" | grep -q "'workflow'"; then
+if ! gh auth status --hostname "$HOST" 2>&1 | grep -E "Token scopes:" | grep -q "'workflow'"; then
     log WARN "gh token lacks the 'workflow' scope: merging PRs that change .github/workflows/* may fail."
-    log WARN "Fix with: gh auth refresh -h github.com -s workflow"
+    log WARN "Fix with: gh auth refresh -h $HOST -s workflow"
 fi
 
 if [[ $EXECUTE -eq 1 ]]; then
@@ -392,7 +400,7 @@ for row in "${PRS[@]}"; do
         log ERROR "$ref merge failed: ${out//$'\n'/ }"
         if [[ "$out" == *"without \`workflow\` scope"* ]]; then
             log ERROR "Hint: the token needs the 'workflow' scope to merge PRs that change workflow files."
-            log ERROR "Fix: gh auth refresh -h github.com -s workflow  (or comment '@dependabot rebase' on $url)"
+            log ERROR "Fix: gh auth refresh -h $HOST -s workflow  (or comment '@dependabot rebase' on $url)"
         fi
 
         record FAILED "$ref" "merge failed: ${out//$'\n'/ }"

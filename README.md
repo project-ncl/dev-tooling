@@ -7,6 +7,7 @@ Useful utilities for developing PNC.
 | Tool | Description |
 |------|-------------|
 | [`merge-prs.sh`](merge-prs.sh) | Bulk-merge open PRs across a GitHub organisation (or selected repos) whose title matches a pattern, once CI has passed. |
+| [`pr-stats.sh`](pr-stats.sh) | Count the PRs a user authored over a date range (default: year to date), with a per-repository breakdown. |
 
 ## merge-prs.sh
 
@@ -54,6 +55,7 @@ gh auth refresh -h github.com -s workflow
 |--------|-------------|
 | `-p, --pattern REGEX` | PR title regex (ERE, case-insensitive). **Required.** |
 | `-o, --owner ORG` | GitHub org or user to search (default: `project-ncl`). |
+| `-H, --host HOST` | GitHub host (default: `github.com`), e.g. `github.<mycompany>.com`. Only this host's authentication is checked. |
 | `-r, --repo NAME` | Restrict to this repo name. Repeatable. Default: all repos. |
 | `-a, --author LOGIN` | PR author. Repeatable. Default: `app/dependabot`. Use `any` to disable the filter. |
 | `-m, --method METHOD` | `rebase`, `merge`, `squash` or `auto` (default). `auto` picks per repo: rebase if allowed, else merge, else squash. |
@@ -101,6 +103,26 @@ A summary of every PR and its outcome is printed at the end.
 | `0` | Success (including a dry run, and runs where PRs were skipped). |
 | `1` | At least one merge or approval attempt failed. |
 | `2` | Usage or setup error (bad option, missing `gh`/`jq`, not authenticated). |
+
+## pr-stats.sh
+
+Counts the PRs a user authored and shows which repositories they were raised
+in. By default it covers the current year to date for the authenticated user.
+
+Requires `gh` (authenticated for the chosen host), `jq` and GNU `date`.
+
+```sh
+# Year to date for the authenticated user
+./pr-stats.sh
+
+# Another host, sorted alphabetically by repo
+./pr-stats.sh -H github.<mycompany>.com -s repo
+
+# Custom range for a specific user, keeping the raw data
+./pr-stats.sh -u octocat -f 2026-01-01 -t 2026-06-30 -k octocat-prs.json
+```
+
+Run `./pr-stats.sh --help` for all options.
 
 ## License
 
