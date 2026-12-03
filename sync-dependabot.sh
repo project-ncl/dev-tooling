@@ -259,8 +259,8 @@ merge_fragment() {
       (.updates[] | select(."package-ecosystem" == strenv(ECO))) |= (
         . as $e |
         (if $f.cooldown then
-           .cooldown."default-days" = $f.cooldown."default-days" |
-           .cooldown.exclude = ((.cooldown.exclude // []) + ($f.cooldown.exclude // []) | unique)
+           .cooldown = $f.cooldown |
+           .cooldown.exclude = (((($e.cooldown.exclude // []) + ($f.cooldown.exclude // [])) | unique) | (.[] |= . line_comment = ""))
          else . end) |
         (if $f.groups then .groups = (($f.groups * (.groups // {}))) else . end) |
         (if $f.ignore then
