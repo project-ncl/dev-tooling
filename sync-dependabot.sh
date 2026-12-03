@@ -27,6 +27,7 @@
 set -uo pipefail
 
 OWNER="project-ncl"
+HOST="github.com"
 SOURCE_REPO="shared-github-actions"
 SOURCE_DIR=".github"
 REF="HEAD"
@@ -50,6 +51,7 @@ changes. DRY-RUN BY DEFAULT: use --execute to create branches and PRs.
 
 Options:
   -o, --owner ORG         GitHub org/user to process (default: project-ncl)
+  -H, --host HOST         GitHub host (default: github.com), e.g. github.<mycompany>.com
   -r, --repo NAME         Restrict to this repo name (repeatable; default: all
                           non-archived repos that have a dependabot file)
       --ref REF           Tag, branch or commit of shared-github-actions to read
@@ -110,6 +112,7 @@ die() { log ERROR "$*" >&2; exit 2; }
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -o|--owner)          OWNER="${2:?missing value for $1}"; shift 2 ;;
+        -H|--host)           HOST="${2:?missing value for $1}"; shift 2 ;;
         -r|--repo)           REPOS+=("${2:?missing value for $1}"); shift 2 ;;
         --ref)               REF="${2:?missing value for $1}"; shift 2 ;;
         --source-dir)        LOCAL_SOURCE="${2:?missing value for $1}"; shift 2 ;;
@@ -132,13 +135,20 @@ init_colors
 for tool in gh jq yq base64 diff; do
     command -v "$tool" >/dev/null || die "$tool not found"
 done
-gh auth status >/dev/null 2>&1 || die "gh is not authenticated (run: gh auth login)"
+# Point every gh call at one host, and check auth for that host only. Plain
+# 'gh auth status' checks all configured hosts, so an unreachable one (e.g. an
+# enterprise host while off VPN) would fail the check for an unrelated host.
+export GH_HOST="$HOST"
+gh auth status --hostname "$HOST" >/dev/null 2>&1 \
+    || die "gh is not authenticated for $HOST (run: gh auth login --hostname $HOST)"
 
 yq_version_line=$(yq --version 2>&1)
 [[ "$yq_version_line" == *mikefarah* ]] || die "yq must be mikefarah/yq v4 (found: $yq_version_line)"
 YQ_VERSION=$(sed -E 's/.*version v?([0-9.]+).*/\1/' <<<"$yq_version_line")
+[[ "$YQ_VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]] || die "cannot parse the yq version from: $yq_version_line"
+# Older yq versions format the output differently, which would add needless changes to the PRs.
 if [[ "$(printf '%s\n%s\n' "$MIN_YQ" "$YQ_VERSION" | sort -V | head -n1)" != "$MIN_YQ" ]]; then
-    log WARN "yq $YQ_VERSION is older than $MIN_YQ: its formatting differs slightly from the reviewed output"
+    die "yq $YQ_VERSION is too old: version $MIN_YQ or later is required"
 fi
 log INFO "yq $YQ_VERSION"
 
