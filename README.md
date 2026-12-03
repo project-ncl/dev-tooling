@@ -191,12 +191,13 @@ supported: such a comment is ignored and the script prints a warning.
 | Option | Description |
 |--------|-------------|
 | `-o, --owner ORG` | GitHub org or user to process (default: `project-ncl`). |
+| `-H, --host HOST` | GitHub host (default: `github.com`). Only this host's authentication is checked. |
 | `-r, --repo NAME` | Restrict to this repo name. Repeatable. Default: all non-archived repos that have a dependabot file. |
 | `--ref REF` | Tag, branch or commit of `shared-github-actions` to read the fragments from (default: `HEAD`). The resolved commit SHA is printed. |
 | `--source-dir DIR` | Read the fragments from a local `.github` directory instead of GitHub, to test changes before they are released. |
 | `--detect-ecosystems` | Also add a missing `maven`, `gradle` or `sbt` entry when the repo root has `pom.xml`, `build.gradle(.kts)` or `build.sbt`. Off by default. |
-| `--branch NAME` | Branch created in each repo (default: `ncl-10136-sync-dependabot`). |
-| `--title TEXT` | PR title and commit message. |
+| `--branch NAME` | Branch created in each repo (default: `sync-dependabot`). |
+| `--title TEXT` | PR title and commit message (default: `Sync dependabot configuration`). |
 | `-x, --execute` | Create branches, commit and open PRs. |
 | `-n, --dry-run` | Report only. This is the default. |
 | `-d, --debug` | Verbose output. |
