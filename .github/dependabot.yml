@@ -12,5 +12,10 @@ updates:
       interval: "weekly"
     cooldown:
       default-days: 7
+      # Exclude our own shared actions repo from cooldown
       exclude:
         - "project-ncl/shared-github-actions/*"
+    groups:
+      shared-github-actions:
+        patterns:
+          - "project-ncl/shared-github-actions/*"
